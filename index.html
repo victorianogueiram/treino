@@ -60,7 +60,7 @@ p{line-height:1.45}
 .chk{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:#fff;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px;cursor:pointer;padding:0;font-family:inherit}
 .ex.on .chk{background:var(--d);border-color:var(--d)}
 .ex.on .exname{text-decoration:line-through;color:var(--muted)}
-.exname{font-weight:600;font-size:15px}
+.exname{font-weight:600;font-size:15px}.pen{font-size:11px;color:#C3C8CE;margin-left:6px;text-decoration:none;display:inline-block}
 .kg{width:80px;flex:none}
 .kg input{width:100%;border:1px solid var(--line);border-radius:12px;padding:9px 6px;font:inherit;font-weight:700;text-align:center;font-size:16px;background:#fff;color:var(--text)}
 .kg small{display:block;font-size:11px;color:var(--muted);margin-top:3px;text-align:center}
@@ -126,10 +126,10 @@ function seed(){
   const c={id:uid(),name:'Adaptação',start:today(),end:null,nextIdx:0,workouts:[
     {id:uid(),name:'Costas e bíceps',color:'green',exercises:['Puxada frontal (pulley), pegada aberta','Remada sentada no cabo (triângulo)','Remada unilateral com halter (cada lado)','Elevação lateral','Rosca direta com halter','Rosca martelo'].map(ex)},
     {id:uid(),name:'Inferiores 1 · posteriores e glúteo',color:'blue',exercises:['Elevação pélvica','Stiff com halteres','Mesa flexora','Cadeira flexora','Cadeira abdutora','Panturrilha'].map(ex)},
-    {id:uid(),name:'Peito, tríceps e ombro',color:'purple',exercises:['Supino inclinado com halteres','Crucifixo reto com halteres','Desenvolvimento com halteres, sentada','Elevação lateral','Tríceps na polia com corda','Tríceps francês com halter'].map(ex)},
+    {id:uid(),name:'Peito, tríceps e ombro',color:'purple',exercises:['Supino inclinado com halteres','Crucifixo reto com halteres','Desenvolvimento com halteres, sentada','Elevação frontal','Tríceps na polia com corda','Tríceps na polia com barra reta'].map(ex)},
     {id:uid(),name:'Inferiores 2 · quadríceps',color:'aqua',exercises:['Agachamento goblet','Leg press 45°','Cadeira extensora','Afundo estático (cada perna)','Cadeira adutora','Panturrilha'].map(ex)}
   ]};
-  return{v:1,activeCycleId:c.id,cycles:[c],sessions:[],weights:[],activities:[],activityTypes:['Caminhada','Corrida','Bike','Yoga','Alongamento'],settings:{weeklyGoal:4,goalV2:true}};
+  return{v:1,activeCycleId:c.id,cycles:[c],sessions:[],weights:[],hips:[],activities:[],activityTypes:['Caminhada','Corrida','Bike','Yoga','Alongamento'],settings:{weeklyGoal:4,goalV2:true,migC1:true}};
 }
 function load(){
   try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.cycles)&&d.cycles.length)return d}}catch(e){}
@@ -138,6 +138,15 @@ function load(){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('não consegui salvar')}}
 
 let S=load();
+S.hips=S.hips||[];
+if(!S.settings.migC1){
+  const c=S.cycles.find(x=>x.id===S.activeCycleId);
+  const w=c&&c.workouts.find(w=>String(w.name).toLowerCase().includes('peito'));
+  if(w)w.exercises.forEach(e=>{const n=String(e.name).trim().toLowerCase();
+    if(n==='elevação lateral')e.name='Elevação frontal';
+    else if(n==='tríceps francês com halter')e.name='Tríceps na polia com barra reta'});
+  S.settings.migC1=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
 if(!S.settings.goalV2){if(S.settings.weeklyGoal===3)S.settings.weeklyGoal=4;S.settings.goalV2=true;save()}
 let V={view:'home',arg:null,hist:'treinos',exSel:null,modal:null,M:{}};
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
@@ -155,6 +164,8 @@ function streak(){
   return n;
 }
 function sortedWeights(){return[...S.weights].sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t)}
+function sortedHips(){return[...(S.hips||[])].sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t)}
+function lastHip(){const h=sortedHips();return h[h.length-1]||null}
 function lastWeight(){const w=sortedWeights();return w[w.length-1]||null}
 function sessionsDesc(){return[...S.sessions].sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0))}
 function lastLoad(name,excludeId){
@@ -204,13 +215,13 @@ function freqChart(){
 /* ---------- views ---------- */
 function vHome(){
   const c=activeCycle(),t=today();
-  const goal=S.settings.weeklyGoal,wk=weekCount(t),st=streak(),lw=lastWeight(),nw=nextWorkout(c);
+  const goal=S.settings.weeklyGoal,wk=weekCount(t),st=streak(),lw=lastWeight(),lh=lastHip(),nw=nextWorkout(c);
   const doneToday=S.sessions.filter(s=>s.date===t&&s.done);
   let html=`<p class="muted sm" style="margin:0">${dateLong(t)}</p>
   <div class="stats">
     <div class="stat"><b>${wk}/${goal}</b><span>treinos na semana</span></div>
     <div class="stat"><b>${st}</b><span>${st===1?'semana seguida':'semanas seguidas'}</span></div>
-    <div class="stat"><b>${lw?fmtN(lw.kg):'–'}</b><span>${lw?'kg · '+br(lw.date):'peso atual'}</span></div>
+    <div class="stat"><b>${lw?fmtN(lw.kg):'–'}</b><span>${lw?'kg · '+br(lw.date):'peso atual'}</span>${lh?`<span style="display:block;margin-top:2px">quadril ${fmtN(lh.cm)} cm</span>`:''}</div>
   </div>`;
   if(doneToday.length)html+=`<div class="card" style="margin-top:14px"><span class="badge">feito hoje ✓</span> <b style="margin-left:6px">${doneToday.map(s=>esc(s.workoutName)).join(', ')}</b></div>`;
   if(nw){
@@ -221,7 +232,7 @@ function vHome(){
     ${open?`<div class="bar" style="margin-bottom:14px"><i style="width:${p/open.items.length*100}%"></i></div>`:''}
     <button class="btn d full" data-act="start" data-w="${nw.id}">${open?`continuar (${p}/${open.items.length})`:'começar treino'}</button></div>`;
   }else html+=`<div class="card" style="margin-top:14px">esse ciclo ainda não tem treinos. adicione em ajustes.</div>`;
-  html+=`<div class="quick"><button class="btn ghost" data-act="mweight">+ peso</button><button class="btn ghost" data-act="mact">+ atividade</button></div>`;
+  html+=`<div class="quick"><button class="btn ghost" data-act="mweight">+ medidas</button><button class="btn ghost" data-act="mact">+ atividade</button></div>`;
   const others=c.workouts.filter(w=>w!==nw);
   if(others.length){
     html+=`<h2>outros treinos</h2>`+others.map(w=>{const i=c.workouts.indexOf(w);
@@ -246,14 +257,15 @@ function vSession(){
     <div class="bar"><i style="width:${n?p/n*100:0}%"></i></div></div>
   <div class="c-${s.color}" style="margin-top:14px">${s.items.map((it,k)=>{const ll=lastLoad(it.name,s.id);
     return`<div class="ex ${it.checked?'on':''}"><button class="chk" data-act="chk" data-k="${k}">${it.checked?'✓':''}</button>
-    <div style="flex:1;min-width:0"><div class="exname">${esc(it.name)}</div><div class="sm muted">${it.sets}×${it.reps}</div></div>
+    <div style="flex:1;min-width:0"><div class="exname" data-act="exren" data-k="${k}">${esc(it.name)}<span class="pen">✎</span></div><div class="sm muted">${it.sets}×${it.reps}</div></div>
     <div class="kg"><input inputmode="decimal" data-in="kg" data-k="${k}" value="${it.kg!=null?fmtN(it.kg):''}" placeholder="kg"><small>${ll!=null?'últ. '+fmtN(ll)+' kg':'carga'}</small></div></div>`}).join('')}</div>
   <button class="btn ghost full" style="margin-top:8px" data-act="sdel">excluir registro</button>`;
 }
 
 function vDash(){
   const goal=S.settings.weeklyGoal,ds=doneSessions(),st=streak();
-  const ws=sortedWeights().map(w=>({x:w.date,y:w.kg}));
+  const ws=sortedWeights().map(w=>({x:w.date,y:w.kg})),hs=sortedHips().map(h=>({x:h.date,y:h.cm}));
+  let hInfo='';if(hs.length>=2){const d=hs[hs.length-1].y-hs[0].y;hInfo=`${d>0?'+':''}${fmtN(d)} cm desde ${br(hs[0].x)}`}
   let wInfo='';if(ws.length>=2){const d=ws[ws.length-1].y-ws[0].y;wInfo=`${d>0?'+':''}${fmtN(d)} kg desde ${br(ws[0].x)}`}
   const names=loadNames();if(!names.includes(V.exSel))V.exSel=names[0]||null;
   const ls=V.exSel?loadSeries(V.exSel):[];
@@ -268,7 +280,9 @@ function vDash(){
   <h2>frequência de treinos</h2>
   <div class="card"><div class="sm muted">treinos concluídos por semana · últimas 8 semanas</div>${freqChart()}</div>
   <h2>peso corporal</h2>
-  <div class="card"><div class="row" style="justify-content:space-between"><span class="sm muted">${wInfo||'evolução do seu peso'}</span><button class="btn ghost small" data-act="mweight">+ peso</button></div>${lineChart(ws,'#6548BE','kg')}</div>
+  <div class="card"><div class="row" style="justify-content:space-between"><span class="sm muted">${wInfo||'evolução do seu peso'}</span><button class="btn ghost small" data-act="mweight">+ medidas</button></div>${lineChart(ws,'#6548BE','kg')}</div>
+  <h2>quadril</h2>
+  <div class="card"><div class="sm muted">${hInfo||'evolução da medida do quadril'}</div>${lineChart(hs,'#24807E','cm')}</div>
   <h2>carga por exercício</h2>
   <div class="card">${names.length?`<select class="field" data-ch="exsel">${names.map(n=>`<option ${n===V.exSel?'selected':''}>${esc(n)}</option>`).join('')}</select>
     <div class="sm muted" style="margin-top:8px">${lInfo}</div>${lineChart(ls,'#2F6AAE','kg')}`:'<p class="muted sm" style="margin:0">anote as cargas nos treinos pra ver a evolução aqui.</p>'}</div>`;
@@ -287,13 +301,13 @@ function vHist(){
           return`<div class="item c-${s.color}" data-act="open" data-s="${s.id}" style="cursor:pointer"><span style="min-width:0"><span class="dot"></span><b>${esc(s.workoutName)}</b><br><span class="muted sm">${brY(s.date)}</span></span><span class="sm">${s.done?'<span class="badge">✓ feito</span>':p+'/'+s.items.length}</span></div>`}).join('')+`</div>`}).join('');
     }
   }else if(tab==='peso'){
-    const ws=sortedWeights().reverse();
-    body=`<button class="btn ghost full" data-act="mweight" style="margin-top:14px">+ registrar peso</button>`+(ws.length?`<div class="card" style="margin-top:12px">`+ws.map(w=>`<div class="item"><span><b>${fmtN(w.kg)} kg</b> <span class="muted sm">· ${brY(w.date)}</span></span><button class="x" data-act="wdel" data-id="${w.id}">×</button></div>`).join('')+`</div>`:`<p class="muted">nenhum peso registrado.</p>`);
+    const ms=[...S.weights.map(w=>({...w,k:'w'})),...(S.hips||[]).map(h=>({...h,k:'h'}))].sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);
+    body=`<button class="btn ghost full" data-act="mweight" style="margin-top:14px">+ registrar medidas</button>`+(ms.length?`<div class="card" style="margin-top:12px">`+ms.map(m=>`<div class="item"><span><b>${m.k==='w'?fmtN(m.kg)+' kg':'quadril '+fmtN(m.cm)+' cm'}</b> <span class="muted sm">· ${brY(m.date)}</span></span><button class="x" data-act="${m.k==='w'?'wdel':'hdel'}" data-id="${m.id}">×</button></div>`).join('')+`</div>`:`<p class="muted">nenhuma medida registrada.</p>`);
   }else{
     const as=[...S.activities].sort((a,b)=>b.date.localeCompare(a.date)||b.t-a.t);
     body=`<button class="btn ghost full" data-act="mact" style="margin-top:14px">+ registrar atividade</button>`+(as.length?`<div class="card" style="margin-top:12px">`+as.map(a=>`<div class="item"><span><b>${esc(a.type)}</b> · ${a.min} min<br><span class="muted sm">${brY(a.date)}</span></span><button class="x" data-act="adel" data-id="${a.id}">×</button></div>`).join('')+`</div>`:`<p class="muted">nenhuma atividade registrada.</p>`);
   }
-  return`<h1>histórico</h1><div class="seg">${[['treinos','treinos'],['peso','peso'],['atividades','atividades']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="htab" data-t="${k}">${l}</button>`).join('')}</div>${body}`;
+  return`<h1>histórico</h1><div class="seg">${[['treinos','treinos'],['peso','medidas'],['atividades','atividades']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="htab" data-t="${k}">${l}</button>`).join('')}</div>${body}`;
 }
 
 function vConfig(){
@@ -339,8 +353,10 @@ function navHtml(){
 
 function modalHtml(){
   if(V.modal==='weight'){
-    return`<div class="sheet-bg" data-act="bg"><div class="sheet"><h2 style="margin-top:0">registrar peso</h2>
-    <label class="l">peso (kg)</label><input id="m-kg" class="field" inputmode="decimal" placeholder="ex.: 62,4">
+    return`<div class="sheet-bg" data-act="bg"><div class="sheet"><h2 style="margin-top:0">registrar medidas</h2>
+    <div class="quick" style="margin-top:0"><div><label class="l">peso (kg)</label><input id="m-kg" class="field" inputmode="decimal" placeholder="ex.: 62,4"></div>
+    <div><label class="l">quadril (cm)</label><input id="m-hip" class="field" inputmode="decimal" placeholder="ex.: 98"></div></div>
+    <p class="muted sm" style="margin:6px 0 0">preencha um ou os dois.</p>
     <label class="l">data</label><input id="m-date" type="date" class="field" value="${today()}">
     <div class="quick"><button class="btn ghost" data-act="mclose">cancelar</button><button class="btn" data-act="wsave">salvar</button></div></div></div>`;
   }
@@ -404,9 +420,19 @@ const ACT={
   mclose:()=>{V.modal=null;render()},
   bg:(d,t,e)=>{if(e.target===t){V.modal=null;render()}},
   wsave:()=>{
-    const kg=num(document.getElementById('m-kg').value),date=document.getElementById('m-date').value||today();
-    if(kg==null||kg<=0){toast('digite o peso');return}
-    S.weights.push({id:uid(),t:Date.now(),date,kg});save();V.modal=null;render();toast('peso registrado');
+    const kg=num(document.getElementById('m-kg').value),cm=num(document.getElementById('m-hip').value),date=document.getElementById('m-date').value||today();
+    if((kg==null||kg<=0)&&(cm==null||cm<=0)){toast('preencha peso ou quadril');return}
+    if(kg!=null&&kg>0)S.weights.push({id:uid(),t:Date.now(),date,kg});
+    if(cm!=null&&cm>0)S.hips.push({id:uid(),t:Date.now(),date,cm});
+    save();V.modal=null;render();toast('medidas registradas');
+  },
+  hdel:d=>{if(!confirm('excluir esta medida?'))return;S.hips=S.hips.filter(x=>x.id!==d.id);save();render()},
+  exren:d=>{
+    const s=curSession();if(!s)return;const it=s.items[+d.k];
+    const n=(prompt('nome do exercício',it.name)||'').trim();if(!n||n===it.name)return;
+    it.name=n;
+    const c=cycleById(s.cycleId),w=c&&findW(c,s.workoutId),e=w&&w.exercises.find(x=>x.id===it.exId);if(e)e.name=n;
+    save();render();toast('nome atualizado');
   },
   mtype:d=>{V.M.type=d.t;render()},
   mnewtype:()=>{const n=(prompt('nome do novo tipo de atividade')||'').trim();if(!n)return;
@@ -470,7 +496,7 @@ document.getElementById('impfile').addEventListener('change',e=>{
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!d||!Array.isArray(d.cycles)||!d.cycles.length||!Array.isArray(d.sessions))throw 0;
     if(!confirm('importar este backup? os dados atuais do app serão substituídos.'))return;
-    d.weights=d.weights||[];d.activities=d.activities||[];d.activityTypes=d.activityTypes||[];d.settings=d.settings||{weeklyGoal:3};
+    d.weights=d.weights||[];d.hips=d.hips||[];d.activities=d.activities||[];d.activityTypes=d.activityTypes||[];d.settings=d.settings||{weeklyGoal:3};
     S=d;save();go('home');toast('backup importado');
   }catch(err){toast('arquivo inválido')}finally{e.target.value=''}};
   r.readAsText(f);
